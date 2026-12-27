@@ -1,0 +1,15 @@
+{
+  "added": [
+    "zone"
+  ],
+  "removed": [
+    "source"
+  ],
+  "new_value_types": {
+    "qty": [
+      "blank",
+      "text"
+    ]
+  },
+  "review": true
+}
