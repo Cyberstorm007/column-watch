@@ -28,7 +28,7 @@ def profile(stream):
     return counts
 
 
-def compare(old, new):
+def compare(old, new, blank_jump=None):
     common = old.keys() & new.keys()
     risks = {}
     for name in sorted(common):
@@ -36,20 +36,34 @@ def compare(old, new):
         if changes:
             risks[name] = changes
     removed = sorted(old.keys() - new.keys())
-    return dict(added=sorted(new.keys() - old.keys()), removed=removed,
+    result = dict(added=sorted(new.keys() - old.keys()), removed=removed,
                 new_value_types=risks, review=bool(removed or risks))
+    if blank_jump is not None:
+        if not 0 <= blank_jump <= 100:
+            raise ValueError("choose 0 to 100 percentage points")
+        spikes = {}
+        for col in sorted(common):
+            before = old[col]["blank"] / sum(old[col].values())
+            after = new[col]["blank"] / sum(new[col].values())
+            jump = round((after - before) * 100, 8)
+            if jump > 0 and jump >= blank_jump:
+                spikes[col] = jump
+        result["blank_increase_pp"] = spikes
+        result["review"] |= bool(spikes)
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before")
     parser.add_argument("after")
+    parser.add_argument("--blank-jump", type=float, metavar="POINTS")
     args = parser.parse_args()
     try:
         def read(path):
             with open(path, encoding="utf-8-sig", newline="") as stream:
                 return profile(stream)
-        report = compare(read(args.before), read(args.after))
+        report = compare(read(args.before), read(args.after), args.blank_jump)
         print(json.dumps(report, indent=2))
         raise SystemExit(int(report["review"]))
     except (ValueError, OSError, csv.Error) as error:
